@@ -1,13 +1,12 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <io.h>
+
+#include "getopt.h"
 
 #ifdef _WIN32
-const double bytes_per_kb = 1024.0;
-const char *const units[] = {"B", "KiB", "MiB", "GiB", "TiB"};
 const char path_sep = '\\';
 #else
-const double bytes_per_kb = 1000.0;
-const char *const units[] = {"B", "KB", "MB", "GB", "TB"};
 const char path_sep = '/';
 #endif
 
@@ -28,20 +27,58 @@ char *basename(char *path)
 	return path + last_slash_index + 1;
 }
 
+enum e_unit
+{
+	platform_default = 0,
+	SI = 1,
+	IEC = 2,
+};
+
 int main(int argc, char **argv)
 {
-	if (argc == 1 || argc == 2 && (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0))
+	int help = 0;
+	enum e_unit unit = platform_default;
+	int option;
+	while ((option = getopt(argc, argv, "hsi")) != -1)
+	{
+		switch (option)
+		{
+		case 'h':
+			help = 1;
+			break;
+		case 's':
+			unit = SI;
+			break;
+		case 'i':
+			unit = IEC;
+			break;
+		}
+	}
+
+	if (argc == 1 || help || strcmp(argv[1], "--help") == 0)
 	{
 		char *base = basename(argv[0]);
-		printf("Usage: %s <number(s)...>\n", base);
+		printf("Usage: %s [OPTIONS] <number(s)...>\n\nOptions:\n-h           Print this help message and exit.\n-s           Use SI units.\n-i           Use IEC units.\n", base);
 		exit(0);
 	}
-	for (int i = 1; i < argc; ++i)
+
+#ifdef _WIN32
+	unit = unit == platform_default || unit == IEC ? IEC : SI;
+#else
+	unit = unit == platform_default || unit == SI ? SI : IEC;
+#endif
+
+	double bytes_per_kb = unit == SI ? 1000.0 : 1024.0;
+	const char *const si_units[] = {"B", "kB", "MB", "GB", "TB"};
+	const char *const iec_units[] = {"B", "KiB", "MiB", "GiB", "TiB"};
+
+	for (int i = optind; i < argc; ++i)
 	{
 		int index = 0;
 		char *end;
 		double size = strtod(argv[i], &end);
-		if (end == argv[i]) {
+		if (end == argv[i])
+		{
 			printf("Invalid number: '%s'\n", argv[i]);
 			exit(1);
 		}
@@ -50,6 +87,14 @@ int main(int argc, char **argv)
 			size /= bytes_per_kb;
 			++index;
 		}
-		printf("%0.2f %s\n", size, units[index]);
+
+		if (unit == SI)
+		{
+			printf("%0.2f %s\n", size, si_units[index]);
+		}
+		else
+		{
+			printf("%0.2f %s\n", size, iec_units[index]);
+		}
 	}
 }
