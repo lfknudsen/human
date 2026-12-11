@@ -41,6 +41,10 @@ int main(int argc, char **argv)
 		int index = 0;
 		char *end;
 		double size = strtod(argv[i], &end);
+		if (end == argv[i]) {
+			printf("Invalid number: '%s'\n", argv[i]);
+			exit(1);
+		}
 		while (size >= bytes_per_kb && index < 4)
 		{
 			size /= bytes_per_kb;
